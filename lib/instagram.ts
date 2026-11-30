@@ -60,22 +60,46 @@ export const verifyMediaSignature = verify;
 // --- Conexão da conta ---------------------------------------------------
 
 /** O `state` carrega o cliente, assinado: ninguém troca o cliente no meio. */
-export function buildInstagramAuthUrl(clientId: string) {
+export function buildInstagramAuthUrl(clientId: string, mode: "equipe" | "cliente" = "equipe") {
   const { appId, redirectUri } = getEnv();
   const params = new URLSearchParams({
     client_id: appId,
     redirect_uri: redirectUri,
     response_type: "code",
     scope: SCOPES.join(","),
-    state: `${clientId}.${sign(clientId)}`,
+    state: `${clientId}.${mode}.${sign(`${clientId}.${mode}`)}`,
     force_reauth: "true",
   });
   return `https://www.instagram.com/oauth/authorize?${params.toString()}`;
 }
 
-export function readInstagramState(state: string | null): string | null {
-  const [clientId, signature] = (state ?? "").split(".");
-  return clientId && signature && verify(clientId, signature) ? clientId : null;
+export function readInstagramState(
+  state: string | null,
+): { clientId: string; mode: "equipe" | "cliente" } | null {
+  const [clientId, mode, signature] = (state ?? "").split(".");
+  if (!clientId || !signature || (mode !== "equipe" && mode !== "cliente")) return null;
+  return verify(`${clientId}.${mode}`, signature) ? { clientId, mode } : null;
+}
+
+/** Link que o cliente abre pra conectar o próprio Instagram, sem painel.
+ * ponytail: não expira; pra invalidar, troque INSTAGRAM_APP_SECRET. */
+export function clientConnectToken(clientId: string) {
+  return `${clientId}.${sign(`conectar.${clientId}`)}`;
+}
+
+export function readClientConnectToken(token: string): string | null {
+  const [clientId, signature] = token.split(".");
+  return clientId && signature && verify(`conectar.${clientId}`, signature) ? clientId : null;
+}
+
+export function clientConnectUrl(clientId: string) {
+  return `${getEnv().origin}/conectar-instagram/${clientConnectToken(clientId)}`;
+}
+
+export async function getClientName(clientId: string): Promise<string | null> {
+  const { data } = await getSupabaseServerClient()
+    .from("gallery_clients").select("name").eq("id", clientId).maybeSingle();
+  return (data?.name as string | undefined) ?? null;
 }
 
 async function graphJson<T>(response: Response): Promise<T> {
@@ -94,7 +118,7 @@ async function graphJson<T>(response: Response): Promise<T> {
 export async function connectInstagramAccount(
   clientId: string,
   code: string,
-  userId: string,
+  userId: string | null,
 ) {
   const { appId, appSecret, redirectUri } = getEnv();
 

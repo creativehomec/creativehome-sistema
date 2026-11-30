@@ -3,7 +3,7 @@ import { ClientTabs } from "@/components/admin/ClientTabs";
 import { listGalleryClients } from "@/lib/galleries";
 import { getCurrentClientScope } from "@/lib/clientAccess";
 import { getAllowedFeatures, getCurrentUsername } from "@/lib/session";
-import { isInstagramConfigured, listInstagramAccounts } from "@/lib/instagram";
+import { clientConnectUrl, isInstagramConfigured, listInstagramAccounts } from "@/lib/instagram";
 import { DisconnectButton } from "./DisconnectButton";
 
 export const dynamic = "force-dynamic";
@@ -57,8 +57,8 @@ export default async function ClientesInstagramPage({ searchParams }: { searchPa
       ) : (
         <>
           <p className="mb-4 text-sm text-neutral-600">
-            Conecte a conta profissional (Empresa ou Criador) de cada cliente. Na tela do
-            Instagram, entre com o login do cliente. O acesso se renova sozinho.
+            Conecte a conta profissional (Empresa ou Criador) de cada cliente. Copie o link de cada
+            cliente e mande pra ele conectar sozinho, ou conecte você mesmo. O acesso se renova sozinho.
           </p>
           <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 bg-white">
             {clients.map((client) => {
@@ -71,6 +71,12 @@ export default async function ClientesInstagramPage({ searchParams }: { searchPa
                       {account ? `@${account.username}` : "Não conectado"}
                     </p>
                   </div>
+                  <input
+                    readOnly
+                    aria-label={`Link para ${client.name} conectar o Instagram`}
+                    value={clientConnectUrl(client.id)}
+                    className="min-w-0 flex-1 basis-64 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-600"
+                  />
                   <div className="flex items-center gap-2">
                     {account ? <DisconnectButton clientId={client.id} username={account.username} /> : null}
                     <a
