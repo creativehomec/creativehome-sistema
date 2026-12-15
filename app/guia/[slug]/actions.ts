@@ -20,7 +20,7 @@ export async function toggleSceneRecordedAction(formData: FormData) {
     // A cena já foi salva; se o card falhar, a marcação não pode se perder.
     try {
       await createCardIfVideoRecorded(id);
-      revalidatePath("/admin/entregas");
+      revalidatePath("/admin/backlog");
     } catch (error) {
       console.error("Falha ao criar card do roteiro gravado", error);
     }
