@@ -24,6 +24,7 @@ import {
   type ServiceOption,
 } from "@/lib/backlogTypes";
 import { parseBRLToCents } from "@/lib/billingTypes";
+import { findGalleryClientByName } from "@/lib/galleries";
 
 export type {
   BacklogActivity,
@@ -364,7 +365,11 @@ export function readBacklogCardBilling(formData: FormData): BacklogCardBilling {
 
 export async function createBacklogCard(
   columnId: string,
-  fields: Partial<BacklogCardInput> & { title: string }
+  fields: Partial<BacklogCardInput> & {
+    title: string;
+    video_id?: string | null;
+    recorded_on?: string | null;
+  }
 ): Promise<BacklogCard> {
   const supabase = getSupabaseServerClient();
 
@@ -388,6 +393,8 @@ export async function createBacklogCard(
       format: fields.format ?? "reel",
       client_id: fields.client_id ?? null,
       guide_id: fields.guide_id ?? null,
+      video_id: fields.video_id ?? null,
+      recorded_on: fields.recorded_on ?? null,
 
       drive_url: fields.drive_url ?? null,
       cover_url: fields.cover_url ?? null,
@@ -1080,4 +1087,72 @@ export async function setMaterialMedia(
     .eq("id", id)
     .eq("client_id", clientId);
   if (error) throw error;
+}
+
+/** Coluna onde nasce o card de um roteiro recém-gravado: o próximo passo é editar. */
+const RECORDED_VIDEO_COLUMN = "em edição";
+
+/**
+ * Quando todas as cenas de um roteiro do guia estão gravadas, cria um card no
+ * quadro com o nome do roteiro e a data de hoje. O `video_id` é unique no
+ * banco, então desmarcar e marcar de novo não duplica o card.
+ */
+export async function createCardIfVideoRecorded(sceneId: string) {
+  const supabase = getSupabaseServerClient();
+
+  const { data: scene, error: sceneError } = await supabase
+    .from("scenes")
+    .select("video_id")
+    .eq("id", sceneId)
+    .single();
+  if (sceneError) throw sceneError;
+  const videoId = scene.video_id as string;
+
+  const [scenesResult, existingResult] = await Promise.all([
+    supabase.from("scenes").select("recorded").eq("video_id", videoId),
+    supabase.from("backlog_cards").select("id").eq("video_id", videoId).maybeSingle(),
+  ]);
+  if (scenesResult.error) throw scenesResult.error;
+  if (existingResult.error) throw existingResult.error;
+  const scenes = scenesResult.data ?? [];
+  if (existingResult.data || scenes.length === 0 || !scenes.every((s) => s.recorded)) return;
+
+  const { data: video, error: videoError } = await supabase
+    .from("videos")
+    .select("title, position, guide_id, guides(title, client_name)")
+    .eq("id", videoId)
+    .single();
+  if (videoError) throw videoError;
+  const guide = video.guides as unknown as { title: string; client_name: string } | null;
+
+  const { data: columns, error: columnsError } = await supabase
+    .from("backlog_columns")
+    .select("id, name")
+    .order("position");
+  if (columnsError) throw columnsError;
+  const column =
+    columns?.find((c) => (c.name as string).trim().toLowerCase() === RECORDED_VIDEO_COLUMN) ??
+    columns?.[0];
+  if (!column) return;
+
+  const client = guide?.client_name ? await findGalleryClientByName(guide.client_name) : null;
+  // Data no fuso da agência; en-CA formata como AAAA-MM-DD.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+    new Date()
+  );
+
+  try {
+    await createBacklogCard(column.id as string, {
+      title: (video.title as string).trim() || `Vídeo ${(video.position as number) + 1}`,
+      description: guide ? `Gravado pelo guia "${guide.title}".` : "",
+      format: "reel",
+      client_id: client?.id ?? null,
+      guide_id: video.guide_id as string,
+      video_id: videoId,
+      recorded_on: today,
+    });
+  } catch (error) {
+    // Duas marcações quase ao mesmo tempo: a outra já criou o card.
+    if ((error as { code?: string }).code !== "23505") throw error;
+  }
 }
