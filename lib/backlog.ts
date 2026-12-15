@@ -1089,8 +1089,8 @@ export async function setMaterialMedia(
   if (error) throw error;
 }
 
-/** Coluna onde nasce o card de um roteiro recém-gravado: o próximo passo é editar. */
-const RECORDED_VIDEO_COLUMN = "em edição";
+/** Coluna onde nasce o card de um roteiro recém-gravado: entra na fila da edição. */
+const RECORDED_VIDEO_COLUMN = "fila para edição";
 
 /**
  * Quando todas as cenas de um roteiro do guia estão gravadas, cria um card no
