@@ -1119,7 +1119,7 @@ export async function createCardIfVideoRecorded(sceneId: string) {
 
   const { data: video, error: videoError } = await supabase
     .from("videos")
-    .select("title, position, guide_id, guides(title, client_name)")
+    .select("title, guide_id, guides(title, client_name)")
     .eq("id", videoId)
     .single();
   if (videoError) throw videoError;
@@ -1135,6 +1135,17 @@ export async function createCardIfVideoRecorded(sceneId: string) {
     columns?.[0];
   if (!column) return;
 
+  // Mesmo número que o guia mostra: a ordem do roteiro entre os vídeos do guia.
+  const { data: siblings, error: siblingsError } = await supabase
+    .from("videos")
+    .select("id")
+    .eq("guide_id", video.guide_id as string)
+    .order("position", { ascending: true });
+  if (siblingsError) throw siblingsError;
+  const number = (siblings ?? []).findIndex((v) => v.id === videoId) + 1;
+  const name = (video.title as string).trim();
+  const title = name ? `VIDEO ${number} — ${name.toLocaleUpperCase("pt-BR")}` : `VIDEO ${number}`;
+
   const client = guide?.client_name ? await findGalleryClientByName(guide.client_name) : null;
   // Data no fuso da agência; en-CA formata como AAAA-MM-DD.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
@@ -1143,7 +1154,7 @@ export async function createCardIfVideoRecorded(sceneId: string) {
 
   try {
     await createBacklogCard(column.id as string, {
-      title: (video.title as string).trim() || `Vídeo ${(video.position as number) + 1}`,
+      title,
       description: guide ? `Gravado pelo guia "${guide.title}".` : "",
       format: "reel",
       client_id: client?.id ?? null,
