@@ -47,6 +47,10 @@ export interface BacklogCard {
   column_id: string;
   client_id: string | null;
   guide_id: string | null;
+  /** Roteiro do guia que gerou o card automaticamente ao ficar todo gravado. */
+  video_id: string | null;
+  /** Dia em que todas as cenas do roteiro foram marcadas como gravadas. */
+  recorded_on: string | null;
   /** Responsáveis vêm da tabela de junção; um card aceita mais de um. */
   assignee_ids: string[];
   position: number;

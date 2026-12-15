@@ -316,6 +316,11 @@ function CardBody({
               {formatBacklogDateShort(card.post_date)}
             </span>
           ) : null}
+          {card.recorded_on ? (
+            <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[11px] text-sky-700">
+              Gravado {formatBacklogDateShort(card.recorded_on)}
+            </span>
+          ) : null}
           {checklist ? (
             <span
               className={`rounded px-1.5 py-0.5 text-[11px] ${

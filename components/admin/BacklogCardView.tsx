@@ -171,6 +171,10 @@ export function BacklogCardView({
 
           <Field label="Guia de captação">{guideTitle ?? "—"}</Field>
 
+          {card.recorded_on ? (
+            <Field label="Gravado em">{formatDate(card.recorded_on)}</Field>
+          ) : null}
+
           <Field label="Link do Drive">
             {card.drive_url ? (
               <a
